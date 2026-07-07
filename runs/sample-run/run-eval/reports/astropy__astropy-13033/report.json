@@ -1,0 +1,34 @@
+{
+    "astropy__astropy-13033": {
+        "patch_is_None": false,
+        "patch_exists": true,
+        "patch_successfully_applied": true,
+        "resolved": false,
+        "tests_status": {
+            "FAIL_TO_PASS": {
+                "success": [],
+                "failure": [
+                    "astropy/timeseries/tests/test_sampled.py::test_required_columns"
+                ]
+            },
+            "PASS_TO_PASS": {
+                "success": [
+                    "astropy/timeseries/tests/test_sampled.py::test_empty_initialization",
+                    "astropy/timeseries/tests/test_sampled.py::test_initialize_only_time",
+                    "astropy/timeseries/tests/test_sampled.py::test_initialization_with_data",
+                    "astropy/timeseries/tests/test_sampled.py::test_fold",
+                    "astropy/timeseries/tests/test_sampled.py::test_read"
+                ],
+                "failure": []
+            },
+            "FAIL_TO_FAIL": {
+                "success": [],
+                "failure": []
+            },
+            "PASS_TO_FAIL": {
+                "success": [],
+                "failure": []
+            }
+        }
+    }
+}

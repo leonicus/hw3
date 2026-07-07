@@ -1,0 +1,44 @@
+{
+  "info": {
+    "instance_id": "astropy__astropy-13033",
+    "model_name": "nebius/moonshotai/Kimi-K2.6",
+    "exit_status": "Submitted",
+    "submission": "diff --git a/astropy/timeseries/core.py b/astropy/timeseries/core.py\nindex c279f35f8..2fdaf5faa 100644\n--- a/astropy/timeseries/core.py\n+++ b/astropy/timeseries/core.py\n@@ -66,19 +66,30 @@ class BaseTimeSeries(QTable):\n             elif self.colnames[:len(required_columns)] != required_columns:\n \n-                raise ValueError(...pluralized message...)\n+                raise ValueError(...clearer message without plural...)\n",
+    "_note": "ILLUSTRATIVE, TRUNCATED trajectory derived from the reference sample. This instance was UNRESOLVED: the submitted patch changed the message wording but did not satisfy the expected FAIL_TO_PASS test (test_required_columns)."
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a coding agent solving a SWE-bench task. Inspect the repo, edit files, and submit a patch."
+    },
+    {
+      "role": "user",
+      "content": "Improve the missing-required-column error message for TimeSeries (astropy__astropy-13033)."
+    },
+    {
+      "role": "assistant",
+      "content": "I will rework the ValueError branches in BaseTimeSeries._check_required_columns to drop the incorrect pluralization and clarify the message."
+    },
+    {
+      "role": "assistant",
+      "content": "echo SUBMIT: diff written to astropy/timeseries/core.py"
+    }
+  ],
+  "trajectory": [
+    {
+      "step": 1,
+      "action": "open astropy/timeseries/core.py",
+      "observation": "def _check_required_columns(self): ... raise ValueError(... plural ...)"
+    },
+    {
+      "step": 2,
+      "action": "edit the ValueError messages",
+      "observation": "file updated"
+    },
+    {
+      "step": 3,
+      "action": "submit",
+      "observation": "patch submitted (later evaluated as UNRESOLVED)"
+    }
+  ]
+}

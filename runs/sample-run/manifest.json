@@ -1,0 +1,16 @@
+{
+  "artifact_uri": "runs/sample-run",
+  "created_at": "2026-06-30T00:00:00+00:00",
+  "files": {
+    "archive": "artifacts.tar.gz",
+    "config": "config.json",
+    "evaluation": "run-eval/",
+    "metrics": "metrics.json",
+    "predictions": "run-agent/preds.json",
+    "trajectories": "run-agent/trajectories/"
+  },
+  "note": "illustrative sample derived from reference; not a live-executed run",
+  "remote_storage": "not_configured",
+  "remote_storage_note": "On a real run, artifacts.tar.gz is uploaded to MinIO (S3-compatible) when E2E_REMOTE_ARTIFACT_URI is set (e.g. s3://e2e-artifacts/e2e-runs) with AWS_ENDPOINT_URL pointing at the MinIO server (e.g. http://minio:9000). This sample had no upload configured, so remote_storage is 'not_configured'.",
+  "run_id": "sample-run"
+}

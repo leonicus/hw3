@@ -1,0 +1,22 @@
+$ uv run python -m swebench.harness.run_evaluation --dataset_name princeton-nlp/SWE-bench_Verified --predictions_path runs/sample-run/run-agent/preds.json --max_workers 1 --run_id sample-run
+Loading dataset princeton-nlp/SWE-bench_Verified (split=test) ...
+Loaded 2 predictions from runs/sample-run/run-agent/preds.json
+Running 2 instances with 1 worker ...
+[astropy__astropy-12907] building environment image ...
+[astropy__astropy-12907] applying model patch ... OK
+[astropy__astropy-12907] running FAIL_TO_PASS + PASS_TO_PASS tests ...
+[astropy__astropy-12907] resolved=True
+[astropy__astropy-13033] building environment image ...
+[astropy__astropy-13033] applying model patch ... OK
+[astropy__astropy-13033] running FAIL_TO_PASS + PASS_TO_PASS tests ...
+[astropy__astropy-13033] resolved=False (FAIL_TO_PASS test_required_columns still failing)
+Instances submitted: 2
+Instances completed: 2
+Instances resolved: 1
+Report written to nebius__moonshotai__Kimi-K2.6.sample-run.json
+Per-instance reports under logs/run_evaluation/test/nebius__moonshotai__Kimi-K2.6/<instance>/report.json
+Done.
+
+# NOTE: This log is an ILLUSTRATIVE sample derived from the reference run
+# (_assignment_ref/sample). It was NOT produced by a live SWE-bench execution
+# in this repo. A real run requires Docker + NEBIUS_API_KEY + a mini-swe-agent checkout.

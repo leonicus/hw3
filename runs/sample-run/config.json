@@ -1,0 +1,12 @@
+{
+  "cost_limit": 0.0,
+  "created_at": "2026-06-30T00:00:00+00:00",
+  "dataset_name": "princeton-nlp/SWE-bench_Verified",
+  "model": "nebius/moonshotai/Kimi-K2.6",
+  "project_root": "NebiusPrivate/E2E",
+  "run_id": "sample-run",
+  "split": "test",
+  "subset": "verified",
+  "task_slice": "0:2",
+  "workers": 1
+}

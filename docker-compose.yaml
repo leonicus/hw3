@@ -1,0 +1,195 @@
+# =============================================================================
+# P3 — Docker Compose deployment: Airflow + MLflow (+ Postgres backend)
+# =============================================================================
+# Service topology / exposed ports:
+#   postgres        internal only        Airflow metadata DB (backend)
+#   mlflow          host  5000 -> 5000   MLflow tracking + UI (backend store on
+#                                        the same postgres; artifacts on volume)
+#   airflow-init    (one-shot)           db migrate + create admin user
+#   airflow         host  8080 -> 8080   Airflow standalone (webserver+scheduler
+#                                        via LocalExecutor); runs the DAG tasks
+#
+# All runtime configuration comes from `.env` (see .env.example / P4).
+#
+# Docker access for the SWE-bench harness + DockerOperator (P2):
+# ------------------------------------------------------------
+# The Airflow service mounts the host Docker socket
+# (/var/run/docker.sock). This gives it two capabilities:
+#   1. The PythonOperator path's `run_eval` step lets the SWE-bench harness
+#      spawn its per-instance test containers as SIBLINGS on the host daemon.
+#   2. The DockerOperator path (dags/evaluate_agent_docker.py) can launch the
+#      `e2e-pipeline` image per step, also via the host daemon.
+# On Linux ensure the container user (AIRFLOW_UID) can access the socket; you
+# may need to align GIDs or `chmod` the socket. See REPORT.md.
+# =============================================================================
+
+x-airflow-common: &airflow-common
+  # Build the project image (P1) so the pipeline deps + code are available.
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: e2e-pipeline:latest
+  env_file:
+    - .env
+  environment: &airflow-common-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_FOLDER: /opt/e2e/dags
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW__CORE__FERNET_KEY:-}
+    # Make `import pipeline.evaluate_agent` resolve from the DAG.
+    PYTHONPATH: /opt/e2e
+    # MLflow + S3 + inference env forwarded to the pipeline tasks.
+    MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://mlflow:5000}
+    MLFLOW_EXPERIMENT_NAME: ${MLFLOW_EXPERIMENT_NAME:-coding-agent-evaluation}
+    NEBIUS_API_KEY: ${NEBIUS_API_KEY:-}
+    E2E_REMOTE_ARTIFACT_URI: ${E2E_REMOTE_ARTIFACT_URI:-}
+    AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+    AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+    AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-}
+    AWS_ENDPOINT_URL: ${AWS_ENDPOINT_URL:-}
+    MSWEA_COST_TRACKING: ${MSWEA_COST_TRACKING:-ignore_errors}
+    # Image used by the DockerOperator variant (P2).
+    E2E_DOCKER_IMAGE: e2e-pipeline:latest
+  volumes:
+    # Live-mount code so edits to dags/pipeline/scripts are picked up.
+    - ./dags:/opt/e2e/dags
+    - ./pipeline:/opt/e2e/pipeline
+    - ./scripts:/opt/e2e/scripts
+    # Persist run artifacts on the host.
+    - ./runs:/opt/e2e/runs
+    # Persist a local MLflow file store fallback (unused when server is up).
+    - ./mlruns:/opt/e2e/mlruns
+    # Airflow logs.
+    - airflow-logs:/opt/airflow/logs
+    # Host Docker socket so the eval harness / DockerOperator can spawn containers.
+    - /var/run/docker.sock:/var/run/docker.sock
+  user: "${AIRFLOW_UID:-50000}:0"
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+
+  # -------------------------------------------------------------------------
+  # MinIO — S3-compatible object storage for run artifacts (P5).
+  # The pipeline uploads runs/<run-id>/artifacts.tar.gz here via boto3 (the
+  # AWS_ENDPOINT_URL env var points boto3 at this service). Console on :9001,
+  # S3 API on :9000.
+  # -------------------------------------------------------------------------
+  minio:
+    image: minio/minio:RELEASE.2024-10-13T13-34-11Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${AWS_ACCESS_KEY_ID:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${AWS_SECRET_ACCESS_KEY:-minioadmin}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+
+  # -------------------------------------------------------------------------
+  # One-shot: create the artifacts bucket in MinIO, then exit.
+  # -------------------------------------------------------------------------
+  minio-init:
+    image: minio/mc:RELEASE.2024-10-08T09-37-26Z
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        mc alias set local http://minio:9000 "${AWS_ACCESS_KEY_ID:-minioadmin}" "${AWS_SECRET_ACCESS_KEY:-minioadmin}"
+        mc mb --ignore-existing "local/${MINIO_BUCKET:-e2e-artifacts}"
+        mc anonymous set download "local/${MINIO_BUCKET:-e2e-artifacts}" || true
+        echo "MinIO bucket ${MINIO_BUCKET:-e2e-artifacts} ready"
+    restart: on-failure
+
+  # -------------------------------------------------------------------------
+  # MLflow tracking server + UI (http://localhost:5000).
+  # Backend store: dedicated schema on the same postgres. Artifacts: local
+  # volume mounted at /mlflow-artifacts (swap for s3://<bucket> backed by the
+  # MinIO service for shared storage).
+  # -------------------------------------------------------------------------
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.17.0
+    command: >
+      mlflow server
+      --host 0.0.0.0
+      --port 5000
+      --backend-store-uri postgresql+psycopg2://airflow:airflow@postgres/airflow
+      --default-artifact-root /mlflow-artifacts
+    ports:
+      - "5000:5000"
+    environment:
+      # Forward MinIO/S3 creds so MLflow can also read/write s3:// artifact roots
+      # backed by the MinIO service if you switch --default-artifact-root to s3://.
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-minioadmin}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-minioadmin}
+      MLFLOW_S3_ENDPOINT_URL: ${AWS_ENDPOINT_URL:-http://minio:9000}
+    volumes:
+      - mlflow-artifacts:/mlflow-artifacts
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # -------------------------------------------------------------------------
+  # One-shot init: DB migrate + create the admin web user, then exit.
+  # -------------------------------------------------------------------------
+  airflow-init:
+    <<: *airflow-common
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate
+        airflow users create \
+          --username "${_AIRFLOW_WWW_USER_USERNAME:-admin}" \
+          --password "${_AIRFLOW_WWW_USER_PASSWORD:-admin}" \
+          --firstname Admin --lastname User --role Admin \
+          --email admin@example.com || true
+    restart: on-failure
+
+  # -------------------------------------------------------------------------
+  # Airflow standalone (webserver + scheduler) on http://localhost:8080.
+  # -------------------------------------------------------------------------
+  airflow:
+    <<: *airflow-common
+    command: bash -c "airflow scheduler & exec airflow webserver"
+    ports:
+      - "8080:8080"
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres-db:
+  mlflow-artifacts:
+  minio-data:
+  airflow-logs:

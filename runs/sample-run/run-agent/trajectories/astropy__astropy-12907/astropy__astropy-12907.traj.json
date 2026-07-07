@@ -1,0 +1,44 @@
+{
+  "info": {
+    "instance_id": "astropy__astropy-12907",
+    "model_name": "nebius/moonshotai/Kimi-K2.6",
+    "exit_status": "Submitted",
+    "submission": "diff --git a/astropy/modeling/separable.py b/astropy/modeling/separable.py\nindex a308e2729..45bea3608 100644\n--- a/astropy/modeling/separable.py\n+++ b/astropy/modeling/separable.py\n@@ -242,7 +242,7 @@ def _cstack(left, right):\n         cright = _coord_matrix(right, 'right', noutp)\n     else:\n         cright = np.zeros((noutp, right.shape[1]))\n-        cright[-right.shape[0]:, -right.shape[1]:] = 1\n+        cright[-right.shape[0]:, -right.shape[1]:] = right\n \n     return np.hstack([cleft, cright])\n",
+    "_note": "ILLUSTRATIVE, TRUNCATED trajectory derived from the reference sample. A real mini-swe-agent run writes the full step-by-step message/observation history here."
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a coding agent solving a SWE-bench task. Inspect the repo, edit files, and submit a patch."
+    },
+    {
+      "role": "user",
+      "content": "Fix the separability matrix computation for nested CompoundModels (astropy__astropy-12907)."
+    },
+    {
+      "role": "assistant",
+      "content": "The bug is in _cstack: the lower-right block is hard-coded to 1 instead of using the right operand's own coordinate matrix. I will replace `= 1` with `= right`."
+    },
+    {
+      "role": "assistant",
+      "content": "echo SUBMIT: diff written to astropy/modeling/separable.py"
+    }
+  ],
+  "trajectory": [
+    {
+      "step": 1,
+      "action": "open astropy/modeling/separable.py",
+      "observation": "def _cstack(left, right): ... cright[-right.shape[0]:, -right.shape[1]:] = 1"
+    },
+    {
+      "step": 2,
+      "action": "edit line 245: replace `= 1` with `= right`",
+      "observation": "file updated"
+    },
+    {
+      "step": 3,
+      "action": "submit",
+      "observation": "patch submitted"
+    }
+  ]
+}

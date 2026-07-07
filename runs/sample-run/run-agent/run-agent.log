@@ -1,0 +1,14 @@
+$ uv run mini-extra swebench --subset verified --split test --model nebius/moonshotai/Kimi-K2.6 --slice 0:2 --config mini-swe-agent/src/minisweagent/config/benchmarks/swebench.yaml --workers 1 --cost-limit 0 -o runs/sample-run/run-agent/trajectories
+Loading SWE-bench subset=verified split=test slice=0:2 ...
+Selected 2 instances: astropy__astropy-12907, astropy__astropy-13033
+[astropy__astropy-12907] agent started ...
+[astropy__astropy-12907] submitted patch (astropy/modeling/separable.py)
+[astropy__astropy-13033] agent started ...
+[astropy__astropy-13033] submitted patch (astropy/timeseries/core.py)
+Wrote trajectories to runs/sample-run/run-agent/trajectories/<instance>/<instance>.traj.json
+Wrote predictions to preds.json (dict keyed by instance_id)
+Done.
+
+# NOTE: This log is an ILLUSTRATIVE sample derived from the reference run
+# (_assignment_ref/sample). It was NOT produced by a live mini-swe-agent execution
+# in this repo. A real run requires NEBIUS_API_KEY + a mini-swe-agent checkout.
